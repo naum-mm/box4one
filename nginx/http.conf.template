@@ -1,0 +1,205 @@
+# Rate limits for the two reachable admission endpoints (http context).
+limit_req_zone $binary_remote_addr zone=box4one_access:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=box4one_jobs:10m rate=30r/m;
+limit_req_status 429;
+
+server {
+    listen 80 default_server;
+
+    server_name __DOMAIN__;
+    root /usr/share/nginx/html;
+    index index.html;
+    client_max_body_size 1m;
+    server_tokens off;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" always;
+    add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+
+
+    # =====================================================
+    # HTTP
+    # =====================================================
+
+    # HSTS is intentionally HTTPS-only; see https.conf.template.
+
+
+
+    # =====================================================
+    # Protected single-file downloads
+    # =====================================================
+
+    location /_protected_downloads/ {
+        internal;
+
+        alias /data/ytdlp/jobs/;
+
+        sendfile on;
+
+        # add_header inside a location drops the inherited server-level
+        # headers, so the download-relevant subset is repeated here.
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+    }
+
+
+    # =====================================================
+    # Streaming ZIP
+    # =====================================================
+
+    location ~ "^/api/jobs/[a-z0-9]{10}/archive$" {
+        proxy_pass http://backend:8000;
+
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_hide_header X-Powered-By;
+
+
+        proxy_buffering off;
+
+        proxy_request_buffering off;
+
+
+        proxy_read_timeout 1h;
+
+        proxy_send_timeout 1h;
+    }
+
+
+    # =====================================================
+    # Public API
+    # =====================================================
+
+    # Internal integration endpoints are reachable only on the Docker network.
+    location ^~ /api/integrations/telegram { return 404; }
+
+    # The worker and cleanup services talk to the backend directly over the
+    # Docker network; the API is never exposed through nginx.
+    location ^~ /api/worker { return 404; }
+
+    # Capability links must not appear in access logs or browser referrers.
+    location ^~ /api/telegram-download/ {
+        access_log off;
+        error_log /dev/null;
+        proxy_pass http://backend:8000;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+    }
+
+    # Access-word checks and job creation are the only admission endpoints,
+    # so they are the only ones rate-limited per client address.
+    location = /api/access {
+        limit_req zone=box4one_access burst=5 nodelay;
+
+        proxy_pass http://backend:8000;
+
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_hide_header X-Powered-By;
+    }
+
+    location = /api/jobs {
+        limit_req zone=box4one_jobs burst=10 nodelay;
+
+        proxy_pass http://backend:8000;
+
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_hide_header X-Powered-By;
+    }
+
+    location /api/ {
+        proxy_pass http://backend:8000;
+
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_hide_header X-Powered-By;
+    }
+
+
+    # =====================================================
+    # Health
+    # =====================================================
+
+    location = /health {
+        proxy_pass http://backend:8000/health;
+
+        proxy_http_version 1.1;
+
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+
+    # =====================================================
+    # Sensitive files
+    # =====================================================
+
+    location ~ /\.(?!well-known/) {
+        deny all;
+
+        return 404;
+    }
+
+
+    location ~* \.(env|ini|log|sql|bak|old|swp)$ {
+        deny all;
+
+        return 404;
+    }
+
+
+    # =====================================================
+    # SPA
+    # =====================================================
+
+    location = /index.html {
+        # The SPA shell must always be revalidated; asset caching stays on
+        # the versioned file names. add_header here drops inheritance, so
+        # the security headers are repeated.
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()" always;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

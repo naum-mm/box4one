@@ -1,0 +1,70 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: '3306'
+      MARIADB_DATABASE: box4one_test
+      MARIADB_USER: box4one
+      MARIADB_PASSWORD: box4one-test-only
+      WORKER_API_TOKEN: worker-test-token
+      DOWNLOAD_ACCESS_WORD: download-test-only
+      QUEUE_ACCESS_WORD: queue-test-only
+      JOB_TTL_MINUTES: '60'
+      MAX_JOB_GB: '8'
+      MAX_ACTIVE_JOBS_PER_USER: '2'
+      ARCHIVE_MAX_CONCURRENT: '1'
+      AUDIO_PLAYLIST_LIMIT: '100'
+      VIDEO_PLAYLIST_LIMIT: '50'
+      TELEGRAM_INTERNAL_TOKEN: telegram-internal-test-token-0123456789
+      TELEGRAM_ACTIVATION_WORD: test-activation-word
+      TELEGRAM_ALLOWED_USERS: '10000000001,10000000002'
+      TELEGRAM_HISTORY_LIMIT: '10'
+      TELEGRAM_DRAFT_TTL_MINUTES: '60'
+      TELEGRAM_LINK_TTL_SECONDS: '900'
+      TELEGRAM_MAX_ACTIVE_JOBS: '1'
+      TELEGRAM_MAX_DRAFTS_PER_HOUR: '10'
+      TELEGRAM_PUBLIC_URL: https://example.com
+      DOMAIN: example.com
+      URL_VALIDATION_PROXY: ''
+    steps:
+      # Pinned to the commit SHA of the v7 tag; update together with the tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Compose file matches the documented environment
+        run: docker compose --env-file .env.example config -q
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.13'
+      - name: Syntax check of managed Python sources
+        run: python -m compileall -q backend/app worker/worker.py cleanup/cleanup.py telegram_bot/bot.py scripts
+      - name: Install test dependencies
+        run: pip install -r backend/requirements.txt -r telegram_bot/requirements.txt 'yt-dlp==2026.12.12' python-multipart
+      - name: Start MariaDB for integration tests
+        run: |
+          image=mariadb:11.8
+          if ! docker pull "$image"; then
+            echo "::warning::Primary registry unavailable, trying the mirror"
+            image=mirror.gcr.io/library/mariadb:11.8
+            docker pull "$image"
+          fi
+          docker run -d --name test-db -p 127.0.0.1:3306:3306 \
+            -e MARIADB_ROOT_PASSWORD=root-test-only \
+            -e MARIADB_DATABASE -e MARIADB_USER -e MARIADB_PASSWORD "$image"
+          for attempt in {1..30}; do
+            if docker exec test-db healthcheck.sh --connect --innodb_initialized; then
+              exit 0
+            fi
+            sleep 5
+          done
+          docker logs test-db
+          exit 1
+      - name: Unit and integration tests
+        run: python -m unittest discover -s tests -v
+        env:
+          PYTHONPATH: backend:.
+          JOBS_ROOT: ${{ runner.temp }}/ytdlp/jobs

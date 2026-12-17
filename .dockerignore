@@ -1,0 +1,17 @@
+.env
+jobs
+mariadb
+.git
+
+.test-deps
+**/__pycache__
+
+.test-runtime
+
+# Private runtime state must never enter a build context (tests COPY . .).
+telegram-api-data
+.telegram-transport-cursors.json
+nginx/nginx.conf
+certbot
+backups
+.box4one*
