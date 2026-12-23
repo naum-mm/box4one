@@ -67,7 +67,7 @@ Nginx, бот и проверяющий загрузки прокси получ
 3. Скачайте актуальный единый скрипт управления и выполните обновление:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/rv3dqq/box4one/main/bootstrap.sh -o /tmp/box4one.sh
+curl -fsSL https://raw.githubusercontent.com/naum-mm/box4one/main/bootstrap.sh -o /tmp/box4one.sh
 sudo bash /tmp/box4one.sh update
 ```
 

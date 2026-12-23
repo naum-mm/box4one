@@ -19,5 +19,5 @@ trap 'rm -rf -- "$stage"' EXIT
 # It reduces, but does not fully remove, the curl|bash supply-chain risk:
 # this downloaded bootstrap.sh itself still comes from the GitHub URL shown
 # in the docs, so review it or keep a trusted copy for high-security use.
-git clone --quiet --depth 1 --branch "${BOX4ONE_REF:-main}" https://github.com/rv3dqq/box4one.git "$stage/project"
+git clone --quiet --depth 1 --branch "${BOX4ONE_REF:-main}" https://github.com/naum-mm/box4one.git "$stage/project"
 python3 "$stage/project/scripts/manage.py" --source "$stage/project" "$@"

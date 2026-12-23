@@ -3,7 +3,7 @@
 Скачайте единый скрипт управления:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/rv3dqq/box4one/main/bootstrap.sh -o /tmp/box4one.sh
+curl -fsSL https://raw.githubusercontent.com/naum-mm/box4one/main/bootstrap.sh -o /tmp/box4one.sh
 ```
 
 ## Остановить и оставить все данные на месте

@@ -27,7 +27,7 @@ Docker Engine и Compose устанавливаются из официальн�
 просмотрите его или храните доверенную копию.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/rv3dqq/box4one/main/bootstrap.sh -o /tmp/box4one.sh
+curl -fsSL https://raw.githubusercontent.com/naum-mm/box4one/main/bootstrap.sh -o /tmp/box4one.sh
 sudo bash /tmp/box4one.sh install video.example.com
 ```
 

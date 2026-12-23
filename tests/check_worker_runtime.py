@@ -26,7 +26,7 @@ class WorkerMediaTests(unittest.TestCase):
 
     def test_browser_transport_public_https_via_proxy(self):
         with self.browser_downloader() as downloader:
-            request = Request('https://raw.githubusercontent.com/rv3dqq/box4one/main/README.md',
+            request = Request('https://raw.githubusercontent.com/naum-mm/box4one/main/README.md',
                               extensions={'impersonate': ImpersonateTarget()})
             with downloader.urlopen(request) as response:
                 self.assertEqual(response.status, 200)

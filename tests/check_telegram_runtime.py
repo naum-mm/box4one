@@ -38,7 +38,7 @@ class RuntimeTests(unittest.TestCase):
     def test_public_https_through_real_proxy(self):
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({
             'http': 'http://download-proxy:8080', 'https': 'http://download-proxy:8080'}))
-        with opener.open('https://raw.githubusercontent.com/rv3dqq/box4one/main/README.md', timeout=30) as response:
+        with opener.open('https://raw.githubusercontent.com/naum-mm/box4one/main/README.md', timeout=30) as response:
             self.assertEqual(response.status, 200)
             self.assertIn(b'BOX4ONE', response.read(16384))
 
@@ -46,7 +46,7 @@ class RuntimeTests(unittest.TestCase):
         headers = {'X-Telegram-Token': 'telegram-test-token-with-at-least-32-characters',
                    'X-Telegram-User': '10000000001'}
         status, draft = request('POST', '/api/integrations/telegram/drafts', {
-            'source_url': 'https://raw.githubusercontent.com/rv3dqq/box4one/main/README.md',
+            'source_url': 'https://raw.githubusercontent.com/naum-mm/box4one/main/README.md',
             'source_message_id': time.time_ns()}, headers)
         self.assertEqual(status, 200)
         self.assertEqual(len(draft['draft_id']), 32)
